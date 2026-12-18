@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>LUCKY BARBER SHOP — барбершоп в Овідіополі</title>
 <meta name="description" content="LUCKY BARBER SHOP, Овідіополь, вул. Портова, 22А: чоловічі та дитячі стрижки, фейд, борода, жіночі послуги. Запис: +380 97 178 54 18.">
 <meta name="theme-color" content="#FAF7F2">
@@ -43,7 +43,7 @@
     <div class="stage" id="stage">
       <figure class="plate hero-plate">
         <img class="ph" src="img/studio-hero.jpg" alt="Інтер’єр барбершопу Lucky" style="object-position:50% 40%">
-        <figcaption>Студія Lucky · Овідіополь</figcaption>
+        <figcaption><span>Студія Lucky</span><span class="dot"> · </span><span>Овідіополь</span></figcaption>
       </figure>
       <figure class="plate mini m1"><img class="ph" src="img/13912.jpg" alt="Дитяча стрижка" style="object-position:50% 20%"></figure>
       <figure class="plate mini m2"><img class="ph" src="img/13910.jpg" alt="Фейд" style="object-position:50% 30%"></figure>
@@ -63,9 +63,9 @@
     <div>
       <h2>До та після</h2>
       <p class="lead">Потягніть повзунок, щоб порівняти стрижку до та після.</p>
-      <div class="cta">
-        <button class="btn ghost" id="ba-before">Показати «До»</button>
-        <button class="btn gold" id="ba-after">Показати «Після»</button>
+      <div class="cta ba-ctl">
+        <button class="btn ghost pill" id="ba-before" aria-label="Показати «До»"><span class="pre">Показати </span>«До»</button>
+        <button class="btn gold pill" id="ba-after" aria-label="Показати «Після»"><span class="pre">Показати </span>«Після»</button>
       </div>
     </div>
     <div class="plate ba">
@@ -96,7 +96,6 @@
     <div class="loc">
       <figure class="plate">
         <div class="loc-fr"><img class="loc-img" loading="lazy" src="img/location-entrance.jpg" alt="Вхід у LUCKY BARBER SHOP: скляний фасад, жовті двері та сходи з жовтою смугою" style="object-position:50% 45%"></div>
-        <span class="badge">Вхід у студію</span>
       </figure>
       <address class="info">
         <div class="row"><small>Адреса</small><b>м. Овідіополь, вул. Портова, 22А</b></div>
@@ -114,21 +113,25 @@
   </section>
 </main>
 
-<footer class="foot">© LUCKY BARBER SHOP · Овідіополь · +380 97 178 54 18</footer>
+<footer class="foot"><span class="nw">© LUCKY BARBER SHOP ·</span> <span class="nw">Овідіополь ·</span> <a class="nw" href="tel:+380971785418">+380 97 178 54 18</a></footer>
 
 <div class="sticky-book"><a class="btn ghost" href="tel:+380971785418" aria-label="Зателефонувати">Дзвінок</a><button class="btn gold" data-book>Записатись</button></div>
 
 <div class="modal" id="modal" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title">
-    <button class="x" id="m-close" aria-label="Закрити">×</button>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title" tabindex="-1">
+    <button class="x" id="m-close" type="button" aria-label="Закрити">×</button>
     <form id="m-form" novalidate>
       <h3 id="m-title">Швидкий запис</h3>
-      <label>Послуга<select id="m-svc" required></select></label>
-      <label>Ім’я<input id="m-name" autocomplete="given-name" placeholder="Наприклад, Андрій" required></label>
-      <label>Телефон<input id="m-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" required></label>
-      <label>Зручний час<input id="m-time" placeholder="Сьогодні, 15:00" ></label>
-      <p class="err" id="m-err" role="alert"></p>
-      <button class="btn gold big" type="submit">Надіслати запис</button>
+      <div class="m-body" id="m-body">
+        <label>Послуга<select id="m-svc" required></select></label>
+        <label>Ім’я<input id="m-name" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Наприклад, Андрій" required></label>
+        <label>Телефон<input id="m-tel" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="+380 __ ___ __ __" required></label>
+        <label>Зручний час<input id="m-time" autocomplete="off" enterkeyhint="send" placeholder="Сьогодні, 15:00"></label>
+      </div>
+      <div class="m-foot">
+        <p class="err" id="m-err" role="alert"></p>
+        <button class="btn gold big" type="submit">Надіслати запис</button>
+      </div>
     </form>
     <div class="done" id="m-done" hidden><h3>Дякуємо!</h3><p id="m-msg"></p><button class="btn gold" id="m-ok">Готово</button></div>
   </div>

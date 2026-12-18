@@ -16,7 +16,8 @@
     // Камуфляж: догляд за бородою, кадр «зверху» (object-position по верху), обличчя не обрізається
     { id: 'camo',  g: 'men',   name: 'Камуфляж бороди / сивини',  price: '350–400 грн', img: 'img/beard-style.jpg',  pos: '36% 50%' },
     { id: 'wash',  g: 'men',   name: 'Мийка чоловіча',            price: '150–200 грн', img: 'img/mens-wash.jpg',    pos: '34% 50%' },
-    { id: 'kids',  g: 'men',   name: 'Дитяча стрижка',            price: '350–400 грн', img: 'img/13912.jpg',        pos: '50% 20%', wpos: '50% 28%', note: 'Стильні хлопці починаються з правильної стрижки.' },
+    // Дитяча: zoom/zo — статичний кроп (масштаб від лівого краю), що ховає лічильник «1/2» у правому верхньому куті знімка
+    { id: 'kids',  g: 'men',   name: 'Дитяча стрижка',            price: '350–400 грн', img: 'img/13912.jpg',        pos: '50% 20%', wpos: '50% 28%', note: 'Стильні хлопці починаються з правильної стрижки.', zoom: 1.15, zo: '0 45%' },
     { id: 'wcut',  g: 'women', name: 'Жіноча стрижка',            price: '400–500 грн', img: 'img/women-cut.jpg',    pos: '50% 25%' },
     { id: 'wtips', g: 'women', name: 'Кінчики жіночі',            price: '400 грн',     img: 'img/women-bob.jpg',    pos: '50% 35%' },
     { id: 'wwash', g: 'women', name: 'Мийка жіноча',              price: '300 грн',     img: 'img/womens-wash.jpg',  pos: '65% 50%' }
@@ -40,6 +41,7 @@
       const el = document.createElement('article');
       el.className = 'svc';
       el.style.setProperty('--wpos', s.wpos || s.pos);
+      if (s.zoom) { el.style.setProperty('--zoom', s.zoom); el.style.setProperty('--zo', s.zo || '50% 50%'); }
       el.innerHTML = `<div class="im"><img class="ph" loading="lazy" src="${s.img}" alt="${s.name}" style="--pos:${s.pos};object-position:var(--wide-pos,var(--pos))"></div>
         <div class="bd"><h3>${s.name}</h3><div class="price">${s.price}</div>${s.note ? `<p class="note">${s.note}</p>` : ''}
         <button class="btn gold" data-book="${s.id}">Записатись</button></div>`;
@@ -47,10 +49,34 @@
     });
     applyWide();
   };
+  // Плавна заміна: фіксуємо висоту → згасання → нова розкладка → плавний перехід до нової висоти (нижні блоки не «стрибають»)
+  let curTab = 'men', swapTimer = 0;
+  const switchTab = tab => {
+    if (tab === curTab) return;
+    curTab = tab;
+    clearTimeout(swapTimer);
+    if (reduce) { renderServices(tab); return; }
+    grid.style.height = grid.offsetHeight + 'px';
+    grid.classList.add('is-swap', 'is-anim');
+    swapTimer = setTimeout(() => {
+      const h0 = grid.offsetHeight;
+      renderServices(tab);
+      grid.style.height = 'auto';
+      const h1 = grid.offsetHeight;
+      grid.style.height = h0 + 'px';
+      void grid.offsetHeight;                 // зафіксувати стартову висоту
+      grid.style.height = h1 + 'px';
+      grid.classList.remove('is-swap');
+      swapTimer = setTimeout(() => { grid.style.height = ''; grid.classList.remove('is-anim'); }, 460);
+    }, 180);
+  };
   $$('.tabs button').forEach(b => b.addEventListener('click', () => {
     $$('.tabs button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
-    renderServices(b.dataset.tab);
+    switchTab(b.dataset.tab);
   }));
+  // Підвантажуємо фото іншої вкладки заздалегідь, щоб при перемиканні не було порожніх карток
+  const preload = () => SERVICES.filter(s => s.g !== curTab).forEach(s => { new Image().src = s.img; });
+  'requestIdleCallback' in window ? requestIdleCallback(preload, { timeout: 4000 }) : setTimeout(preload, 2000);
 
   /* ---------- 3D-нахил за курсором (лише картки переваг .perk; фото не нахиляються) ---------- */
   function initTilt(el) {
@@ -171,21 +197,49 @@
 
   /* ---------- Модальне вікно запису ---------- */
   const modal = $('#modal'), form = $('#m-form'), done = $('#m-done');
-  const sel = $('#m-svc'), err = $('#m-err');
+  const sel = $('#m-svc'), err = $('#m-err'), mBody = $('#m-body');
   sel.innerHTML = SERVICES.map(s => `<option value="${s.id}">${s.name} — ${s.price}</option>`).join('');
   let lastFocus = null;
+
+  // Вікно завжди займає лише ВИДИМУ область (visualViewport): коли з'являється клавіатура, воно стискається,
+  // поля прокручуються всередині, а кнопка «Надіслати запис» лишається внизу над клавіатурою.
+  const vv = window.visualViewport;
+  const isField = el => el && form.contains(el) && el.matches('input,select');
+  const reveal = el => {
+    const t = (el.closest('label') || el).getBoundingClientRect(), b = mBody.getBoundingClientRect();
+    const dy = t.top < b.top + 8 ? t.top - b.top - 8 : t.bottom > b.bottom - 8 ? t.bottom - b.bottom + 8 : 0;
+    if (dy) mBody.scrollBy({ top: dy, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  const fitModal = () => {
+    if (modal.hidden) return;
+    modal.style.setProperty('--vvh', (vv ? vv.height : innerHeight) + 'px');
+    modal.style.setProperty('--vvt', (vv ? vv.offsetTop : 0) + 'px');
+    if (isField(document.activeElement)) requestAnimationFrame(() => reveal(document.activeElement));
+  };
+  if (vv) { vv.addEventListener('resize', fitModal); vv.addEventListener('scroll', fitModal); }
+  addEventListener('resize', fitModal);
+  form.addEventListener('focusin', e => { if (isField(e.target)) setTimeout(() => { fitModal(); reveal(e.target); }, 300); });
 
   const openModal = id => {
     lastFocus = document.activeElement;
     if (id) sel.value = id;
-    form.hidden = false; done.hidden = true; err.textContent = '';
+    form.hidden = false; done.hidden = true; err.textContent = ''; mBody.scrollTop = 0;
     modal.hidden = false; modal.classList.remove('out');
+    fitModal();
     document.body.style.overflow = 'hidden';
-    setTimeout(() => $('#m-name').focus(), 350);
+    // миша: одразу в поле «Ім’я»; смартфон: клавіатуру самі не відкриваємо, щоб вона не закривала форму
+    if (fine) setTimeout(() => $('#m-name').focus(), 350);
+    else $('.dialog', modal).focus({ preventScroll: true });
   };
   const closeModal = () => {
+    if (form.contains(document.activeElement)) document.activeElement.blur(); // сховати клавіатуру
     modal.classList.add('out');
-    setTimeout(() => { modal.hidden = true; document.body.style.overflow = ''; lastFocus && lastFocus.focus(); }, reduce ? 0 : 380);
+    setTimeout(() => {
+      modal.hidden = true;
+      modal.style.removeProperty('--vvh'); modal.style.removeProperty('--vvt');
+      document.body.style.overflow = '';
+      lastFocus && lastFocus.focus({ preventScroll: true });
+    }, reduce ? 0 : 380);
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-book]');
@@ -206,6 +260,7 @@
     const time = $('#m-time').value.trim();
     // Тут можна підключити відправлення форми на сервер / Telegram-бота / CRM.
     $('#m-msg').innerHTML = `${name}, ми зателефонуємо на ${tel}, щоб підтвердити запис:<br><b>${s.name}</b>${time ? ', ' + time : ''}.`;
+    document.activeElement && document.activeElement.blur();
     form.hidden = true; done.hidden = false;
   });
 
