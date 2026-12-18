@@ -1,10 +1,10 @@
-/* LUCKY BARBER SHOP — інтерактив: послуги, 3D-нахил, паралакс, До/Після, меню, запис */
+/* LUCKY BARBER SHOP — інтерактив: послуги, До/Після, меню, запис. Фото статичні; м'який рух — лише колаж у Hero (+ нахил/паралакс текстових карток переваг) */
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 3D-нахил і паралакс — лише для миші; на сенсорних екранах фото стоять стабільно
+  // 3D-нахил і паралакс карток переваг — лише для миші; фото не рухаються ніколи
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   /* ---------- Послуги (g: men = чоловічі та дитячі, women = жіночі) ---------- */
@@ -36,18 +36,14 @@
   mq620.addEventListener('change', applyWide);
   const renderServices = tab => {
     grid.innerHTML = '';
-    SERVICES.filter(s => s.g === tab).forEach((s, i) => {
+    SERVICES.filter(s => s.g === tab).forEach(s => {
       const el = document.createElement('article');
-      el.className = 'svc tilt';
-      el.dataset.tilt = '';
-      el.dataset.max = '7';
-      el.style.setProperty('--i', i);
+      el.className = 'svc';
       el.style.setProperty('--wpos', s.wpos || s.pos);
       el.innerHTML = `<div class="im"><img class="ph" loading="lazy" src="${s.img}" alt="${s.name}" style="--pos:${s.pos};object-position:var(--wide-pos,var(--pos))"></div>
         <div class="bd"><h3>${s.name}</h3><div class="price">${s.price}</div>${s.note ? `<p class="note">${s.note}</p>` : ''}
         <button class="btn gold" data-book="${s.id}">Записатись</button></div>`;
       grid.append(el);
-      initTilt(el);
     });
     applyWide();
   };
@@ -56,7 +52,7 @@
     renderServices(b.dataset.tab);
   }));
 
-  /* ---------- 3D-нахил за курсором / дотиком ---------- */
+  /* ---------- 3D-нахил за курсором (лише картки переваг .perk; фото не нахиляються) ---------- */
   function initTilt(el) {
     if (reduce || !fine || el._t) return;
     el._t = true;
@@ -79,7 +75,7 @@
   }
   $$('[data-tilt]').forEach(initTilt);
 
-  /* ---------- Паралакс при скролі (лише миша; без transition, лише translate) ---------- */
+  /* ---------- Паралакс при скролі (лише картки переваг .perk[data-depth]; фото не зсуваються) ---------- */
   const deep = $$('[data-depth]');
   let tick = false;
   const parallax = () => {
@@ -91,8 +87,6 @@
       const p = (b.top - (el._py || 0) + b.height / 2 - vh / 2) / vh; // -1..1 без впливу власного зсуву
       el._py = p * +el.dataset.depth;
       el.style.setProperty('--py', el._py.toFixed(1) + 'px');
-      const im = el.classList.contains('card3d') && el.querySelector('img');
-      if (im) im.style.setProperty('--iy', (p * -22).toFixed(1) + 'px');
     });
   };
   if (!reduce && fine) {
@@ -101,31 +95,49 @@
     parallax();
   }
 
-  /* ---------- Поява блоків з 3D ---------- */
+  /* ---------- Hero: м'який зсув колажу за мишею (лише миша; на тач-екранах — тільки CSS-«плавання») ---------- */
+  const stage = $('#stage');
+  if (stage && !reduce && fine) {
+    let tx = 0, ty = 0, cx = 0, cy = 0, hraf = 0;
+    const glide = () => {
+      cx += (tx - cx) * .06; cy += (ty - cy) * .06;            // плавне наздоганяння, без різких стрибків
+      const settled = Math.abs(tx - cx) < .001 && Math.abs(ty - cy) < .001;
+      if (settled) { cx = tx; cy = ty; }
+      stage.style.setProperty('--hx', cx.toFixed(3));
+      stage.style.setProperty('--hy', cy.toFixed(3));
+      hraf = settled ? 0 : requestAnimationFrame(glide);
+    };
+    const kick = () => { if (!hraf) hraf = requestAnimationFrame(glide); };
+    stage.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const b = stage.getBoundingClientRect();
+      tx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / b.width - .5) * 2));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - b.top) / b.height - .5) * 2));
+      kick();
+    });
+    stage.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
+  }
+
+  /* ---------- Поява карток переваг і блоку контактів (фото-картки без анімації появи) ---------- */
   const io = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
   }), { threshold: .12 });
-  $$('.bento > *, #results .ba, .info, .loc .plate').forEach((el, i) => {
+  $$('.bento .perk, .info').forEach((el, i) => {
     if (reduce) return;
     el.classList.add('rv'); el.style.animationDelay = (i % 5) * 90 + 'ms'; io.observe(el);
   });
 
-  /* ---------- Повзунок «До / Після»: pointer-події + GPU-transform (без clip-path) ---------- */
-  const box = $('#ba-box'), clip = $('#ba-clip'), line = $('#ba-line');
-  const clipImg = $('img', clip);
-  let pos = 50, width = box.clientWidth, dragging = false, raf = 0;
+  /* ---------- Повзунок «До / Після»: рухається лише лінія та маска (clip-path); обидва фото нерухомі ---------- */
+  const box = $('#ba-box');
+  let pos = 50, dragging = false, raf = 0;
   const paint = () => {
     raf = 0;
-    const x = width * pos / 100;
-    clip.style.transform = `translate3d(${(x - width).toFixed(1)}px,0,0)`;
-    clipImg.style.transform = `translate3d(${(width - x).toFixed(1)}px,0,0)`;
-    line.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+    box.style.setProperty('--p', pos.toFixed(2) + '%'); // керує і маскою «До», і лінією
     box.setAttribute('aria-valuenow', Math.round(pos));
   };
   const setBA = v => { pos = Math.max(0, Math.min(100, v)); if (!raf) raf = requestAnimationFrame(paint); };
   const fromEvent = e => {
     const b = box.getBoundingClientRect();
-    width = b.width;
     setBA((e.clientX - b.left) / b.width * 100);
   };
   box.addEventListener('pointerdown', e => { dragging = true; box.setPointerCapture(e.pointerId); fromEvent(e); });
@@ -135,7 +147,6 @@
     if (e.key === 'ArrowLeft') { setBA(pos - 5); e.preventDefault(); }
     if (e.key === 'ArrowRight') { setBA(pos + 5); e.preventDefault(); }
   });
-  new ResizeObserver(() => { width = box.clientWidth; paint(); }).observe(box);
   const animateBA = to => {
     const from = pos, t0 = performance.now(), d = 700;
     const step = t => {
