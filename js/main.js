@@ -17,8 +17,8 @@
     { id: 'camo',  g: 'men',   name: 'Камуфляж бороди / сивини',  price: '350–400 грн', img: 'img/beard-style.jpg',  pos: '36% 50%' },
     { id: 'wash',  g: 'men',   name: 'Мийка чоловіча',            price: '150–200 грн', img: 'img/mens-wash.jpg',    pos: '34% 50%' },
     { id: 'kids',  g: 'men',   name: 'Дитяча стрижка',            price: '350–400 грн', img: 'img/13912.jpg',        pos: '50% 20%', wpos: '50% 28%', note: 'Стильні хлопці починаються з правильної стрижки.' },
-    { id: 'wcut',  g: 'women', name: 'Жіноча стрижка',            price: '400–500 грн', img: 'img/women-bob.jpg',    pos: '50% 15%' },
-    { id: 'wtips', g: 'women', name: 'Кінчики жіночі',            price: '400 грн',     img: 'img/women-bob.jpg',    pos: '50% 45%' },
+    { id: 'wcut',  g: 'women', name: 'Жіноча стрижка',            price: '400–500 грн', img: 'img/women-cut.jpg',    pos: '50% 25%' },
+    { id: 'wtips', g: 'women', name: 'Кінчики жіночі',            price: '400 грн',     img: 'img/women-bob.jpg',    pos: '50% 35%' },
     { id: 'wwash', g: 'women', name: 'Мийка жіноча',              price: '300 грн',     img: 'img/womens-wash.jpg',  pos: '65% 50%' }
   ];
 
