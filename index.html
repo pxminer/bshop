@@ -69,12 +69,11 @@
       </div>
     </div>
     <div class="plate tilt ba" data-tilt data-max="4">
-      <div class="ba-box" id="ba-box">
+      <div class="ba-box" id="ba-box" tabindex="0" role="slider" aria-label="Порівняння до та після" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
         <img class="ph" src="img/after.jpg" alt="Після стрижки" draggable="false" style="object-position:50% 35%">
-        <img class="ph ba-top" id="ba-top" src="img/before.jpg" alt="До стрижки" draggable="false" style="object-position:50% 35%">
+        <div class="ba-clip" id="ba-clip"><img class="ph" src="img/before.jpg" alt="До стрижки" draggable="false" style="object-position:50% 35%"></div>
         <span class="tag">ДО</span><span class="tag r">ПІСЛЯ</span>
         <div class="ba-line" id="ba-line"><span></span></div>
-        <input type="range" min="0" max="100" value="50" id="ba-range" aria-label="Порівняння до та після">
       </div>
     </div>
   </section>

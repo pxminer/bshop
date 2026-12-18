@@ -4,6 +4,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 3D-нахил і паралакс — лише для миші; на сенсорних екранах фото стоять стабільно
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   /* ---------- Послуги (g: men = чоловічі та дитячі, women = жіночі) ---------- */
   const SERVICES = [
@@ -56,7 +58,7 @@
 
   /* ---------- 3D-нахил за курсором / дотиком ---------- */
   function initTilt(el) {
-    if (reduce || el._t) return;
+    if (reduce || !fine || el._t) return;
     el._t = true;
     const max = +el.dataset.max || 9;
     const g = document.createElement('span'); g.className = 'glare'; g.setAttribute('aria-hidden', 'true');
@@ -77,28 +79,23 @@
   }
   $$('[data-tilt]').forEach(initTilt);
 
-  /* ---------- 3D-паралакс при скролі ---------- */
+  /* ---------- Паралакс при скролі (лише миша; без transition, лише translate) ---------- */
   const deep = $$('[data-depth]');
-  const stage = $('#stage');
   let tick = false;
   const parallax = () => {
     tick = false;
     const vh = innerHeight;
     deep.forEach(el => {
       const b = el.getBoundingClientRect();
-      const p = (b.top + b.height / 2 - vh / 2) / vh; // -1..1
-      el.style.setProperty('--py', (p * +el.dataset.depth).toFixed(1) + 'px');
-      if (el.classList.contains('card3d') || el.classList.contains('perk')) {
-        el.style.setProperty('--sr', (-p * 8).toFixed(2) + 'deg');   // нахил від скролу
-        const im = el.querySelector('img');
-        if (im) im.style.setProperty('--iy', (p * -28).toFixed(1) + 'px'); // глибина всередині кадру
-        const cn = el.querySelector('.coin');
-        if (cn) cn.style.setProperty('--cy', (p * -14).toFixed(1) + 'px'); // «шар» іконки рухається окремо
-      }
+      if (b.bottom < -250 || b.top > vh + 250) return;
+      const p = (b.top - (el._py || 0) + b.height / 2 - vh / 2) / vh; // -1..1 без впливу власного зсуву
+      el._py = p * +el.dataset.depth;
+      el.style.setProperty('--py', el._py.toFixed(1) + 'px');
+      const im = el.classList.contains('card3d') && el.querySelector('img');
+      if (im) im.style.setProperty('--iy', (p * -22).toFixed(1) + 'px');
     });
-    if (stage) stage.style.transform = `rotateX(${Math.min(scrollY / 60, 8)}deg)`;
   };
-  if (!reduce) {
+  if (!reduce && fine) {
     addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(parallax); } }, { passive: true });
     addEventListener('resize', parallax);
     parallax();
@@ -113,16 +110,34 @@
     el.classList.add('rv'); el.style.animationDelay = (i % 5) * 90 + 'ms'; io.observe(el);
   });
 
-  /* ---------- Повзунок «До / Після» ---------- */
-  const range = $('#ba-range'), top = $('#ba-top'), line = $('#ba-line');
-  const setBA = v => {
-    top.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
-    line.style.left = v + '%';
-    range.value = v;
+  /* ---------- Повзунок «До / Після»: pointer-події + GPU-transform (без clip-path) ---------- */
+  const box = $('#ba-box'), clip = $('#ba-clip'), line = $('#ba-line');
+  const clipImg = $('img', clip);
+  let pos = 50, width = box.clientWidth, dragging = false, raf = 0;
+  const paint = () => {
+    raf = 0;
+    const x = width * pos / 100;
+    clip.style.transform = `translate3d(${(x - width).toFixed(1)}px,0,0)`;
+    clipImg.style.transform = `translate3d(${(width - x).toFixed(1)}px,0,0)`;
+    line.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+    box.setAttribute('aria-valuenow', Math.round(pos));
   };
-  range.addEventListener('input', () => setBA(+range.value));
+  const setBA = v => { pos = Math.max(0, Math.min(100, v)); if (!raf) raf = requestAnimationFrame(paint); };
+  const fromEvent = e => {
+    const b = box.getBoundingClientRect();
+    width = b.width;
+    setBA((e.clientX - b.left) / b.width * 100);
+  };
+  box.addEventListener('pointerdown', e => { dragging = true; box.setPointerCapture(e.pointerId); fromEvent(e); });
+  box.addEventListener('pointermove', e => { if (dragging) fromEvent(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => box.addEventListener(t, () => { dragging = false; }));
+  box.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { setBA(pos - 5); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { setBA(pos + 5); e.preventDefault(); }
+  });
+  new ResizeObserver(() => { width = box.clientWidth; paint(); }).observe(box);
   const animateBA = to => {
-    const from = +range.value, t0 = performance.now(), d = 700;
+    const from = pos, t0 = performance.now(), d = 700;
     const step = t => {
       const k = Math.min((t - t0) / d, 1), e = 1 - Math.pow(1 - k, 3);
       setBA(from + (to - from) * e);
