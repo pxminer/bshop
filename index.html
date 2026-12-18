@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUCKY BARBER SHOP — барбершоп в Овідіополі</title>
+<meta name="description" content="LUCKY BARBER SHOP, Овідіополь, вул. Портова, 22А: чоловічі та дитячі стрижки, фейд, борода, жіночі послуги. Запис: +380 97 178 54 18.">
+<meta name="theme-color" content="#FAF7F2">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;800&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="bar" id="top">
+  <a class="brand" href="#top" aria-label="LUCKY BARBER SHOP — стрижемо з характером">
+    <img src="img/logo.png" alt="" width="52" height="52">
+    <span><b>LUCKY BARBER SHOP</b><small>СТРИЖЕМО З ХАРАКТЕРОМ</small></span>
+  </a>
+  <nav class="nav" id="nav" aria-label="Головне меню">
+    <a href="#services">Послуги та ціни</a>
+    <a href="#results">До / Після</a>
+    <a href="#atmosphere">Атмосфера</a>
+    <a href="#contacts">Контакти</a>
+    <a class="nav-tel" href="tel:+380971785418">+380 97 178 54 18</a>
+  </nav>
+  <button class="btn gold bar-book" data-book>Записатись</button>
+  <button class="burger" id="burger" aria-label="Меню" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <h1>Створюємо стиль, який тобі підходить</h1>
+      <p>Стрижки, фейд, оформлення бороди та гоління небезпечною бритвою в Овідіополі.</p>
+      <p class="addr">м. Овідіополь, вул. Портова, 22А</p>
+      <div class="cta">
+        <button class="btn gold big" data-book>Швидкий запис</button>
+        <a class="btn ghost big" href="tel:+380971785418">Зателефонувати</a>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <figure class="plate tilt hero-plate" data-tilt>
+        <img class="ph" src="img/studio-hero.jpg" alt="Інтер’єр барбершопу Lucky" style="object-position:50% 40%">
+        <figcaption class="z2">Студія Lucky · Овідіополь</figcaption>
+      </figure>
+      <figure class="plate tilt mini m1" data-tilt data-depth="-30"><img class="ph" src="img/13912.jpg" alt="Дитяча стрижка" style="object-position:50% 20%"></figure>
+      <figure class="plate tilt mini m2" data-tilt data-depth="40"><img class="ph" src="img/13910.jpg" alt="Фейд" style="object-position:50% 30%"></figure>
+    </div>
+  </section>
+
+  <section class="wrap" id="services">
+    <h2>Послуги та ціни</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" class="on" aria-selected="true" data-tab="men">Чоловічі та дитячі</button>
+      <button role="tab" aria-selected="false" data-tab="women">Жіночі</button>
+    </div>
+    <div class="grid" id="svc-grid"></div>
+  </section>
+
+  <section class="wrap split" id="results">
+    <div>
+      <h2>До та після</h2>
+      <p class="lead">Потягніть повзунок, щоб порівняти стрижку до та після.</p>
+      <div class="cta">
+        <button class="btn ghost" id="ba-before">Показати «До»</button>
+        <button class="btn gold" id="ba-after">Показати «Після»</button>
+      </div>
+    </div>
+    <div class="plate tilt ba" data-tilt data-max="4">
+      <div class="ba-box" id="ba-box">
+        <img class="ph" src="img/after.jpg" alt="Після стрижки" draggable="false" style="object-position:50% 35%">
+        <img class="ph ba-top" id="ba-top" src="img/before.jpg" alt="До стрижки" draggable="false" style="object-position:50% 35%">
+        <span class="tag">ДО</span><span class="tag r">ПІСЛЯ</span>
+        <div class="ba-line" id="ba-line"><span></span></div>
+        <input type="range" min="0" max="100" value="50" id="ba-range" aria-label="Порівняння до та після">
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="atmosphere">
+  <h2>Атмосфера та переваги</h2>
+  <div class="bento">
+    <figure class="card3d tilt b-a" data-tilt data-max="10" data-depth="18"><div class="fr"><img class="ph" loading="lazy" src="img/studio-workplaces.jpg" alt="Робочі місця з дзеркалами та підсвіткою" style="object-position:50% 45%"></div></figure>
+    <figure class="card3d tilt b-c" data-tilt data-max="10" data-depth="-24"><div class="fr"><img class="ph" loading="lazy" src="img/master-chair.jpg" alt="Крісло майстра" style="object-position:32% 50%"></div></figure>
+    <article class="perk tilt b-p1" data-tilt data-max="12" data-depth="14"><span class="coin" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></span><div><h3>Увага до деталей</h3><p>Якість і порядок у кожній стрижці.</p></div></article>
+    <article class="perk tilt b-p2" data-tilt data-max="12" data-depth="14"><span class="coin" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="8" rx="2"/><path d="M6 16v3M10 16v3M14 16v3M18 16v3"/></svg></span><div><h3>Стильний інтер’єр</h3><p>Світло, дзеркала та зручні крісла.</p></div></article>
+    <article class="perk tilt b-p3" data-tilt data-max="12" data-depth="14"><span class="coin" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></svg></span><div><h3>Затишна зона очікування</h3><p>М’який диван, де приємно зачекати.</p></div></article>
+    <article class="perk tilt b-p4" data-tilt data-max="12" data-depth="14"><span class="coin" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></span><div><h3>Індивідуальний підхід</h3><p>Підбираємо образ саме для вас.</p></div></article>
+    <figure class="card3d tilt b-b" data-tilt data-max="10" data-depth="-16"><div class="fr"><img class="ph" loading="lazy" src="img/waiting-zone.jpg" alt="Зона очікування з м’яким диваном" style="object-position:50% 60%"></div></figure>
+  </div>
+</section>
+
+  <section class="wrap" id="contacts">
+    <h2>Де ми знаходимося</h2>
+    <div class="loc">
+      <figure class="plate tilt" data-tilt data-max="6">
+        <div class="loc-fr"><img class="loc-img" loading="lazy" src="img/location-entrance.jpg" alt="Вхід у LUCKY BARBER SHOP: скляний фасад, жовті двері та сходи з жовтою смугою" style="object-position:50% 45%"></div>
+        <span class="badge">Вхід у студію</span>
+      </figure>
+      <address class="info">
+        <div class="row"><small>Адреса</small><b>м. Овідіополь, вул. Портова, 22А</b></div>
+        <div class="row"><small>Орієнтир входу</small><span>Чорний скляний фасад із жовтим входом і барбер-полом біля дверей. Піднімайтеся сходами з жовтою смугою.</span></div>
+        <div class="row"><small>Графік</small><b>Щодня: 09:00 – 19:00</b></div>
+        <div class="row"><small>Телефон</small><a href="tel:+380971785418"><b>+380 97 178 54 18</b></a></div>
+        <div class="quick">
+          <a class="btn ghost" href="tel:+380971785418">Зателефонувати</a>
+          <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/380971785418">WhatsApp</a>
+          <a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Овідіополь+вул.+Портова+22А">На карті</a>
+        </div>
+        <button class="btn gold big" data-book>Швидкий запис</button>
+      </address>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">© LUCKY BARBER SHOP · Овідіополь · +380 97 178 54 18</footer>
+
+<div class="sticky-book"><a class="btn ghost" href="tel:+380971785418" aria-label="Зателефонувати">Дзвінок</a><button class="btn gold" data-book>Записатись</button></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <button class="x" id="m-close" aria-label="Закрити">×</button>
+    <form id="m-form" novalidate>
+      <h3 id="m-title">Швидкий запис</h3>
+      <label>Послуга<select id="m-svc" required></select></label>
+      <label>Ім’я<input id="m-name" autocomplete="given-name" placeholder="Наприклад, Андрій" required></label>
+      <label>Телефон<input id="m-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" required></label>
+      <label>Зручний час<input id="m-time" placeholder="Сьогодні, 15:00" ></label>
+      <p class="err" id="m-err" role="alert"></p>
+      <button class="btn gold big" type="submit">Надіслати запис</button>
+    </form>
+    <div class="done" id="m-done" hidden><h3>Дякуємо!</h3><p id="m-msg"></p><button class="btn gold" id="m-ok">Готово</button></div>
+  </div>
+</div>
+<script src="js/main.js" defer></script>
+</body>
+</html>
