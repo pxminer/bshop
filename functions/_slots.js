@@ -1,4 +1,4 @@
-import '../services.js';
+import '../public/services.js';
 
 export const L = globalThis.LUCKY;
 
