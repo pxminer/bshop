@@ -1,6 +1,6 @@
 // Секрети задаються в Cloudflare Pages → Settings → Variables and Secrets:
 // SUPABASE_URL, SUPABASE_ANON_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-import { L, busyOn, supabaseHeaders } from '../_slots.js';
+import { L, busyOn, supabase } from '../_slots.js';
 
 const taken = () => Response.json({ ok: false, error: 'slot_taken' }, { status: 409 });
 const bad = () => new Response('bad', { status: 400 });
@@ -26,24 +26,31 @@ export async function onRequestPost({ request, env }) {
     if (!L.isFree(await busyOn(env, date), choice, time, duration)) return taken();
   } catch {}
 
-  let saved = false;
+  // Спершу база. Без збереженого запису в Telegram нічого не надсилається.
   try {
-    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/bookings`, {
-      method: 'POST', headers: { ...supabaseHeaders(env), Prefer: 'return=minimal' },
-      body: JSON.stringify({ barber: choice, services: names, estimated_total: total, duration_min: duration,
-        appointment_date: date, appointment_time: time, client_name: name, client_phone: phone, notes, status: 'new' })
-    });
-    saved = r.ok;
-    if (!r.ok && ['23P01', '23505'].includes((await r.json()).code)) return taken(); // без повідомлення в Telegram
-  } catch {}
+    const r = await supabase(env, 'bookings', { barber: choice, services: names, estimated_total: total, duration_min: duration,
+      appointment_date: date, appointment_time: time, client_name: name, client_phone: phone, notes, status: 'confirmed' },
+      { Prefer: 'return=minimal' });
+    if (!r.ok) {
+      const { code, message } = await r.json();
+      // 23505: унікальний індекс (той самий час); 23P01: накладання довгих записів
+      if (code === '23505' || code === '23P01') return taken();
+      console.error('Supabase', r.status, code, message);
+      return new Response('db', { status: 502 });
+    }
+  } catch (e) {
+    console.error('Supabase', e);
+    return new Response('db', { status: 502 });
+  }
 
   const end = L.toTime(L.toMin(time) + duration);
-  const text = `✂️ Нова заявка\nМайстер: ${choice}\nПослуги: ${names.join(', ')}\nСума: ≈${total} грн\nКоли: ${date} ${time}–${end} (≈${duration} хв)\nКлієнт: ${name}\nТелефон: ${phone}\nКоментар: ${notes || '—'}${saved ? '' : '\n⚠️ Не збережено в базі. Перевірте, чи вільний цей час'}`;
+  const text = `✂️ Новий запис\nМайстер: ${choice}\nПослуги: ${names.join(', ')}\nСума: ≈${total} грн\nКоли: ${date} ${time}–${end} (≈${duration} хв)\nКлієнт: ${name}\nТелефон: ${phone}\nКоментар: ${notes || '—'}`;
   let notified = false;
   try {
     const tg = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }) });
     notified = tg.ok;
-  } catch {}
-  return saved || notified ? Response.json({ ok: true, saved, notified, barber: choice }) : new Response('failed', { status: 502 });
+    if (!tg.ok) console.error('Telegram', tg.status);
+  } catch (e) { console.error('Telegram', e.name); }
+  return Response.json({ ok: true, saved: true, notified, barber: choice });
 }

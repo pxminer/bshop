@@ -299,6 +299,7 @@ f.onsubmit=async e=>{e.preventDefault();if(S.sending)return;
  S.sending=true;paint();st.textContent='Перевіряємо час і записуємо…';
  try{const r=await fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify(req)});
   if(r.status===409){S.sending=false;S.time='';go(3);st.textContent=TAKEN;return}
+  if(r.status===502){S.sending=false;paint();st.textContent='Не вдалося зберегти запис. Спробуйте ще раз або зателефонуйте: Марианна 097 178 54 18, Катерина 066 196 58 24.';return}
   if(!r.ok)throw 0;const j=await r.json();S.sending=false;done(req,sums,j)}
  catch{S.sending=false;paint();st.textContent='Не отримали відповіді. Запис міг зберегтися, тому перед повторною спробою зателефонуйте: Марианна 097 178 54 18, Катерина 066 196 58 24.'}};
 
