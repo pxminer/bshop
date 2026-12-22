@@ -15,6 +15,15 @@ export function supabase(env, path, body, extra = {}) {
   });
 }
 
+// Запити з повними правами (в обхід RLS). Ключ є лише в змінних Cloudflare, у public/ йому не місце.
+export function supabaseAdmin(env, path, { method = 'GET', body, headers = {} } = {}) {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  const auth = key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` };
+  return fetch(`${env.SUPABASE_URL || SUPABASE_URL}/rest/v1/${path}`, {
+    method, body: body && JSON.stringify(body), headers: { apikey: key, ...auth, 'Content-Type': 'application/json', ...headers }
+  });
+}
+
 // Зайняті проміжки всіх майстрів на дату, без даних клієнтів
 export async function busyOn(env, date) {
   const r = await supabase(env, 'rpc/busy_times', { p_date: date });

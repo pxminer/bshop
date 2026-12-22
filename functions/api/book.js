@@ -1,6 +1,8 @@
 // Секрети задаються в Cloudflare Pages → Settings → Variables and Secrets:
-// SUPABASE_URL, SUPABASE_ANON_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-import { L, busyOn, supabase } from '../_slots.js';
+// SUPABASE_URL, SUPABASE_ANON_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
+// а для кнопок керування ще SUPABASE_SERVICE_ROLE_KEY і TELEGRAM_WEBHOOK_SECRET
+import { L, busyOn, supabase, supabaseAdmin } from '../_slots.js';
+import { tg, canManage, mainKeyboard, bookingText } from '../_telegram.js';
 
 const taken = () => Response.json({ ok: false, error: 'slot_taken' }, { status: 409 });
 const bad = () => new Response('bad', { status: 400 });
@@ -27,10 +29,15 @@ export async function onRequestPost({ request, env }) {
   } catch {}
 
   // Спершу база. Без збереженого запису в Telegram нічого не надсилається.
+  const row = { barber: choice, services: names, estimated_total: total, duration_min: duration,
+    appointment_date: date, appointment_time: time, client_name: name, client_phone: phone, notes, status: 'confirmed' };
+  let id;
   try {
-    const r = await supabase(env, 'bookings', { barber: choice, services: names, estimated_total: total, duration_min: duration,
-      appointment_date: date, appointment_time: time, client_name: name, client_phone: phone, notes, status: 'confirmed' },
-      { Prefer: 'return=minimal' });
+    // Щоб отримати id нового рядка, потрібен service role: анонімний ключ читати записи не може
+    const manage = canManage(env);
+    const r = manage
+      ? await supabaseAdmin(env, 'bookings', { method: 'POST', body: row, headers: { Prefer: 'return=representation' } })
+      : await supabase(env, 'bookings', row, { Prefer: 'return=minimal' });
     if (!r.ok) {
       const { code, message } = await r.json();
       // 23505: унікальний індекс (той самий час); 23P01: накладання довгих записів
@@ -38,19 +45,18 @@ export async function onRequestPost({ request, env }) {
       console.error('Supabase', r.status, code, message);
       return new Response('db', { status: 502 });
     }
+    if (manage) id = (await r.json())[0]?.id;
   } catch (e) {
     console.error('Supabase', e);
     return new Response('db', { status: 502 });
   }
 
-  const end = L.toTime(L.toMin(time) + duration);
-  const text = `✂️ Новий запис\nМайстер: ${choice}\nПослуги: ${names.join(', ')}\nСума: ≈${total} грн\nКоли: ${date} ${time}–${end} (≈${duration} хв)\nКлієнт: ${name}\nТелефон: ${phone}\nКоментар: ${notes || '—'}`;
   let notified = false;
   try {
-    const tg = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }) });
-    notified = tg.ok;
-    if (!tg.ok) console.error('Telegram', tg.status);
+    const res = await tg(env, 'sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, text: bookingText(row),
+      ...(id && { reply_markup: mainKeyboard(id) }) });
+    notified = res.ok;
+    if (!res.ok) console.error('Telegram', res.status);
   } catch (e) { console.error('Telegram', e.name); }
   return Response.json({ ok: true, saved: true, notified, barber: choice });
 }

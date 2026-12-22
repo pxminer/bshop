@@ -284,7 +284,18 @@ f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id===
  else if(b.id==='prev'){S.page--;paint()}
  else if(b.id==='next-days'){S.page++;paint()}});
 f.addEventListener('input',e=>{e.target.classList.remove('err');st.textContent=''});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.step===3&&!f.hidden)loadSlots()});
+// Тихе оновлення зайнятого часу: запис могли скасувати або перенести з Telegram
+async function refreshSlots(){if(document.hidden||f.hidden||S.sending||S.step<3||!S.date||S.busy===null)return;
+ const id=++seq;
+ try{const r=await fetch('/api/slots?date='+S.date,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if(!r.ok)return;const j=await r.json();if(id!==seq||S.sending||JSON.stringify(j.busy)===JSON.stringify(S.busy))return;
+  const had=S.time;S.busy=j.busy;$('#slots').textContent=SLOTS.some(free)?'':'На цей день вільного часу немає. Оберіть інший день.';paint();
+  if(had&&!S.time){S.step=3;paint();st.textContent='Обраний час щойно зайняли. Оберіть інший.'}}
+ catch{}}
+document.addEventListener('visibilitychange',refreshSlots);
+addEventListener('focus',refreshSlots);
+addEventListener('pageshow',refreshSlots);
+setInterval(refreshSlots,15000);
 
 const TAKEN='На жаль, цей час щойно зайняли. Запис не створено. Оберіть інший: список уже оновлено.';
 function fail(el,msg){el.classList.add('err');el.focus();st.textContent=msg}

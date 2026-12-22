@@ -62,6 +62,8 @@ drop policy if exists "anon insert" on public.bookings;
 create policy "anon insert" on public.bookings for insert to anon with check (status = 'confirmed');
 grant insert on public.bookings to anon;
 -- Політики читання для anon немає: сторонні не бачать заявки.
+-- Сервер (service role) читає, створює та змінює записи для кнопок у Telegram.
+grant select, insert, update on public.bookings to service_role;
 
 commit;
 

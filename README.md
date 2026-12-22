@@ -12,10 +12,20 @@ Build output directory = public, Root directory = порожньо (корінь
 
 ## Структура
 - public/ — усе, що бачить браузер (index.html, services.js, assets/)
-- functions/ — сервер: /api/book та /api/slots
+- functions/ — сервер: /api/book, /api/slots та /api/telegram (кнопки бота)
 - schema.sql — для Supabase, на сайт не потрапляє
 
 ## Записи
 - Запис займає стільки часу, скільки тривають обрані послуги. Тривалість, ціни й графік змінюються у файлі public/services.js (після зміни задеплойте ще раз).
 - Записи, додані вручну в таблицю, мають duration_min = 30, якщо не вказати інше.
-- Щоб скасувати запис і звільнити час: Supabase → Table Editor → bookings → status = cancelled.
+- Скасувати або перенести запис можна кнопками під сповіщенням у Telegram (або вручну: Supabase → Table Editor → bookings → status = cancelled).
+
+## Кнопки в Telegram
+1. Cloudflare Pages → Settings → Variables and Secrets → додайте як Secret:
+   - SUPABASE_SERVICE_ROLE_KEY: Supabase → Project Settings → API Keys (secret key `sb_secret_…` або service_role). Ніколи не кладіть його в public/ чи в Git.
+   - TELEGRAM_WEBHOOK_SECRET: власний довгий випадковий рядок (латиниця, цифри, `_`, `-`).
+   - TELEGRAM_BOT_TOKEN та TELEGRAM_CHAT_ID мають уже бути.
+2. Задеплойте проєкт ще раз.
+3. Прив'яжіть webhook: відкрийте в браузері (один рядок, замініть три значення):
+   `https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=https://<АДРЕСА-САЙТУ>/api/telegram&secret_token=<СЕКРЕТ>&allowed_updates=["callback_query"]`
+4. Перевірка: `https://api.telegram.org/bot<ТОКЕН>/getWebhookInfo`. Після цього getUpdates (крок 2 вище) не працює, доки webhook не видалено.
