@@ -1,7 +1,11 @@
+-- Виконайте весь файл у Supabase → SQL Editor. Підходить і для нової, і для наявної таблиці.
+-- Повторний запуск безпечний. Якщо щось не вдасться, жодна зміна не застосується.
+begin;
+
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  barber text not null check (barber in ('Мар’яна','Катерина')),
+  barber text not null,
   services jsonb not null,
   estimated_total integer not null check (estimated_total >= 0),
   appointment_date date not null,
@@ -11,8 +15,50 @@ create table if not exists public.bookings (
   notes text check (char_length(notes) <= 500),
   status text not null default 'new'
 );
+
+-- Нове написання імені (і в старих записах теж)
+alter table public.bookings drop constraint if exists bookings_barber_check;
+update public.bookings set barber = 'Марианна' where barber in ('Мар’яна', 'Маріанна');
+alter table public.bookings add constraint bookings_barber_check check (barber in ('Марианна', 'Катерина'));
+
+-- Тривалість запису (старі записи отримають 30 хв)
+alter table public.bookings add column if not exists duration_min integer not null default 30
+  check (duration_min between 15 and 600);
+
+-- В одного майстра активні записи не можуть накладатися в часі.
+-- Скасований запис (status = 'cancelled') звільняє час.
+create extension if not exists btree_gist;
+drop index if exists public.bookings_active_slot_uniq;
+alter table public.bookings drop constraint if exists bookings_no_overlap;
+alter table public.bookings add constraint bookings_no_overlap exclude using gist (
+  barber with =,
+  tsrange(appointment_date + appointment_time,
+          appointment_date + appointment_time + make_interval(mins => duration_min)) with &&
+) where (status <> 'cancelled');
+
+-- Сайт бачить лише зайнятий час, без імен і телефонів
+drop function if exists public.busy_slots(text, date);
+create or replace function public.busy_times(p_date date)
+returns table (barber text, slot text, minutes integer)
+language sql stable security definer set search_path = ''
+as $$
+  select b.barber, to_char(b.appointment_time, 'HH24:MI'), b.duration_min
+  from public.bookings b
+  where b.appointment_date = p_date and b.status <> 'cancelled'
+$$;
+revoke all on function public.busy_times(date) from public;
+grant execute on function public.busy_times(date) to anon;
+
 alter table public.bookings enable row level security;
 drop policy if exists "anon insert" on public.bookings;
 create policy "anon insert" on public.bookings for insert to anon with check (status = 'new');
 grant insert on public.bookings to anon;
 -- Політики читання для anon немає: сторонні не бачать заявки.
+
+commit;
+
+-- Якщо запуск упав з помилкою про "bookings_no_overlap", у базі вже є записи, що накладаються.
+-- Знайдіть однакові час і майстра, зайвому поставте status = 'cancelled' і запустіть файл знову:
+-- select appointment_date, appointment_time, barber, count(*), array_agg(id)
+-- from public.bookings where status <> 'cancelled'
+-- group by 1, 2, 3 having count(*) > 1;
