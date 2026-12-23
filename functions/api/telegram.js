@@ -1,0 +1,135 @@
+// Webhook Telegram: кнопки «Скасувати» та «Перенести» під сповіщенням про запис.
+// Секрети: SUPABASE_SERVICE_ROLE_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET
+import { L, supabaseAdmin } from '../_slots.js';
+import { tg, chatIds, canManage, shortId, btn, mainKeyboard, bookingText } from '../_telegram.js';
+
+const DAYS = 12, LAST_PAGE = 5;
+const WD = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const day = iso => new Date(iso + 'T12:00:00Z');
+const short = iso => `${iso.slice(8)}.${iso.slice(5, 7)}`;
+const rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+async function db(env, path, options) {
+  const r = await supabaseAdmin(env, path, options);
+  const data = await r.json();
+  if (!r.ok) throw Object.assign(new Error(data.message), { code: data.code });
+  return data;
+}
+
+// Оновлює лише активний запис. Порожній результат означає, що його вже скасували або видалили.
+const update = async (env, id, body) => (await db(env, `bookings?id=eq.${id}&status=eq.confirmed`,
+  { method: 'PATCH', body, headers: { Prefer: 'return=representation' } }))[0];
+
+// Вільний час майстрині на дату без урахування самого запису, який переносимо
+async function freeTimes(env, b, date) {
+  const others = await db(env, `bookings?select=appointment_time,duration_min&status=eq.confirmed&appointment_date=eq.${date}`
+    + `&barber=eq.${encodeURIComponent(b.barber)}&id=neq.${b.id}`);
+  const busy = { [b.barber]: others.map(x => { const s = L.toMin(x.appointment_time); return [s, s + x.duration_min]; }) };
+  const current = `${b.appointment_date} ${b.appointment_time.slice(0, 5)}`;
+  return L.SLOTS.filter(t => `${date} ${t}` > L.now() && `${date} ${t}` !== current && L.isFree(busy, b.barber, t, b.duration_min));
+}
+
+function dateKeyboard(id, page) {
+  const first = +day(L.now().slice(0, 10)) + page * DAYS * 864e5;
+  const dates = Array.from({ length: DAYS }, (_, i) => new Date(first + i * 864e5).toISOString().slice(0, 10));
+  const nav = [];
+  if (page > 0) nav.push(btn('← Раніше', 'm', id, page - 1));
+  if (page < LAST_PAGE) nav.push(btn('Далі →', 'm', id, page + 1));
+  return { inline_keyboard: [...rows(dates.map(d => btn(`${WD[day(d).getUTCDay()]} ${short(d)}`, 'd', id, d.replaceAll('-', ''))), 3),
+    nav, [btn('↩️ Назад', 'b', id)]] };
+}
+
+function timeKeyboard(id, date, times) {
+  const ymd = date.replaceAll('-', '');
+  return { inline_keyboard: [...rows(times.map(t => btn(t, 't', id, ymd + t.replace(':', ''))), 4),
+    [btn('📅 Інша дата', 'm', id, 0), btn('↩️ Назад', 'b', id)]] };
+}
+
+// Повертає текст для answerCallbackQuery
+async function handle(env, q) {
+  const [action, id, arg] = String(q.data).split(':');
+  if (!/^[0-9a-f]+$/i.test(id ?? '')) return { text: 'Невідома кнопка' };
+  const where = { chat_id: q.message.chat.id, message_id: q.message.message_id };
+  const keyboard = reply_markup => tg(env, 'editMessageReplyMarkup', { ...where, reply_markup });
+  const rewrite = (b, was) => tg(env, 'editMessageText', { ...where, text: bookingText(b, was),
+    reply_markup: b.status === 'confirmed' ? mainKeyboard(b.id) : { inline_keyboard: [] } });
+  // Окреме повідомлення у відповідь: редагування Telegram не супроводжує сповіщенням
+  const log = text => Promise.allSettled(chatIds(env).map(chat_id => tg(env, 'sendMessage', { chat_id, text,
+    ...(chat_id === String(where.chat_id) && { reply_parameters: { message_id: where.message_id, allow_sending_without_reply: true } }) })));
+  const who = q.from?.first_name ?? 'адміністратор';
+
+  const [b] = await db(env, `bookings?select=*&id=eq.${id}`);
+  if (!b) { await keyboard({ inline_keyboard: [] }); return { text: 'Запис не знайдено в базі', show_alert: true }; }
+  if (b.status !== 'confirmed') { await rewrite(b); return { text: 'Цей запис уже не активний' }; }
+  const sid = shortId(b.id);
+  const old = `${b.appointment_date} ${b.appointment_time.slice(0, 5)}`;
+
+  if (action === 'b') { await keyboard(mainKeyboard(b.id)); return {}; }
+  if (action === 'c') {
+    await keyboard({ inline_keyboard: [[btn('Так, скасувати', 'x', sid), btn('↩️ Ні', 'b', sid)]] });
+    return { text: 'Підтвердьте скасування' };
+  }
+  if (action === 'x') {
+    const done = await update(env, id, { status: 'cancelled' });
+    if (!done) return { text: 'Цей запис уже не активний' };
+    await rewrite(done);
+    await log(`❌ ${who}: скасовано запис ${old}, ${b.barber}.\nПовідомте клієнта: ${b.client_name}, ${b.client_phone}`);
+    return { text: 'Запис скасовано, час знову вільний' };
+  }
+  if (action === 'm') {
+    const page = Math.min(Math.max(Number(arg) || 0, 0), LAST_PAGE);
+    await keyboard(dateKeyboard(sid, page));
+    return { text: 'Оберіть нову дату' };
+  }
+  if (action !== 'd' && action !== 't') return { text: 'Невідома кнопка' };
+
+  const m = /^(\d{4})(\d\d)(\d\d)(?:(\d\d)(\d\d))?$/.exec(arg ?? '');
+  if (!m || (action === 't' && !m[4])) return { text: 'Невідома кнопка' };
+  const date = `${m[1]}-${m[2]}-${m[3]}`;
+
+  if (action === 'd') {
+    const times = await freeTimes(env, b, date);
+    await keyboard(timeKeyboard(sid, date, times));
+    return { text: times.length ? `${short(date)}: оберіть час` : `${short(date)}: вільного часу немає`, show_alert: !times.length };
+  }
+
+  const time = `${m[4]}:${m[5]}`;
+  const conflict = async () => {
+    await keyboard(timeKeyboard(sid, date, await freeTimes(env, b, date)));
+    return { text: `${short(date)} о ${time} уже зайнято. Запис не змінено. Оберіть інший час.`, show_alert: true };
+  };
+  if (!L.SLOTS.includes(time) || `${date} ${time}` <= L.now() || L.toMin(time) + b.duration_min > L.CLOSE)
+    return { text: 'Цей час недоступний: він уже минув або послуга не встигне до закриття', show_alert: true };
+  let moved;
+  try {
+    moved = await update(env, id, { appointment_date: date, appointment_time: time });
+  } catch (e) {
+    // 23505: той самий початок; 23P01: проміжки накладаються
+    if (e.code === '23505' || e.code === '23P01') return conflict();
+    throw e;
+  }
+  if (!moved) return { text: 'Цей запис уже не активний' };
+  await rewrite(moved, old);
+  await log(`🔁 ${who}: запис перенесено з ${old} на ${date} ${time}, ${b.barber}.\nПовідомте клієнта: ${b.client_name}, ${b.client_phone}`);
+  return { text: 'Запис перенесено' };
+}
+
+export async function onRequestPost({ request, env }) {
+  // Без правильного секрету запит не від Telegram
+  if (!canManage(env) || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.TELEGRAM_WEBHOOK_SECRET)
+    return new Response('forbidden', { status: 403 });
+  let update_; try { update_ = await request.json(); } catch { return new Response('bad', { status: 400 }); }
+  const q = update_?.callback_query;
+  if (!q) return new Response('ok');
+
+  let answer;
+  if (!q.message || !chatIds(env).includes(String(q.message.chat.id))) answer = { text: 'Немає доступу', show_alert: true };
+  else try { answer = await handle(env, q); }
+  catch (e) {
+    console.error('webhook', e.code, e.message);
+    answer = { text: 'Не вдалося виконати дію. Спробуйте ще раз.', show_alert: true };
+  }
+  // Відповідаємо завжди, щоб кнопка не «крутилася»
+  await tg(env, 'answerCallbackQuery', { callback_query_id: q.id, ...answer });
+  return new Response('ok');
+}
